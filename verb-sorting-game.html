@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日語動詞分類遊戲</title>
+<style>
+:root{--tiffany:#81D8D0;--tiffany-d:#23706a;--pink:#FFB6C8;--pink-l:#FFEAF0;--ink:#2d3a3a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Hiragino Sans","Noto Sans JP","Noto Sans TC",sans-serif;background:linear-gradient(160deg,#e3f8f6,var(--pink-l));color:var(--ink);min-height:100vh;overflow-x:hidden}
+main{max-width:480px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:20px;padding:20px 16px;box-shadow:0 4px 16px rgba(35,112,106,.12);margin-bottom:12px;text-align:center}
+h1{font-size:24px;color:var(--tiffany-d);margin-bottom:8px}
+p{line-height:1.7;font-size:15px}
+button{display:block;width:100%;border:0;border-radius:14px;padding:14px;margin-top:10px;font:inherit;font-size:17px;font-weight:700;color:var(--ink);background:var(--tiffany);cursor:pointer}
+button small{display:block;font-size:12px;font-weight:400;margin-top:2px}
+button.pink{background:var(--pink)}
+button.plain{background:#fff;border:2px solid var(--tiffany);font-size:15px;padding:10px}
+button:disabled{cursor:default;opacity:.45}
+button.ok{background:#8fe0a0;opacity:1}
+button.ng{background:#ff8fa3;opacity:1}
+.bar{height:10px;background:#fff;border-radius:5px;overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;background:var(--tiffany-d);transition:width .3s}
+.status{display:flex;justify-content:space-between;font-size:14px}
+.verb{font-size:40px;font-weight:700;line-height:2;min-height:90px}
+rt{font-size:15px;font-weight:400;color:var(--tiffany-d)}
+.nofuri rt{visibility:hidden}
+.fb{background:var(--pink-l);text-align:left}
+.fb strong{display:block;font-size:18px;margin-bottom:4px}
+ul{list-style:none;text-align:left}
+li{padding:8px 4px;border-bottom:1px solid #eee;font-size:16px}
+li span{float:right;font-size:13px;color:var(--tiffany-d)}
+.hide{display:none}
+.confetti{position:fixed;top:-20px;font-size:22px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+  <div class="card">
+    <h1>動詞分類遊戲</h1>
+    <p>看動詞，判斷它屬於第幾類！</p>
+  </div>
+  <div class="card" style="text-align:left">
+    <p><b>第1類（五段動詞）</b><br>ます前面是「い段」音。例：書きます</p>
+    <p><b>第2類（一段動詞）</b><br>辞書形多為「い段／え段＋る」。例：食べる、見る</p>
+    <p><b>第3類（不規則動詞）</b><br>来る、する、○○をする</p>
+    <p>⚠️ 小心有些「看起來像第2類」的第1類動詞！</p>
+  </div>
+  <button id="b10">挑戰 10 題</button>
+  <button id="bAll" class="pink">全部挑戰</button>
+</section>
+
+<section id="game" class="hide">
+  <div class="status"><span id="count"></span><span id="score"></span></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="card">
+    <div class="verb" id="verb" lang="ja"></div>
+    <button class="plain" id="say">🔊 聽發音</button>
+    <button class="plain" id="furi">隱藏假名</button>
+  </div>
+  <div id="choices">
+    <button data-g="1">第1類<small>五段動詞</small></button>
+    <button data-g="2">第2類<small>一段動詞</small></button>
+    <button data-g="3">第3類<small>不規則動詞</small></button>
+  </div>
+  <div id="after" class="hide">
+    <div class="card fb" id="fb" aria-live="polite" style="margin-top:12px"></div>
+    <button id="next" class="pink">下一題 ▶</button>
+  </div>
+</section>
+
+<section id="end" class="hide">
+  <div class="card"><h1 id="title"></h1><p id="result"></p></div>
+  <div class="card" id="wrongBox"><p><b>再複習一下</b></p><ul id="wrong" lang="ja"></ul></div>
+  <button id="retry">只練習答錯的動詞</button>
+  <button id="home" class="pink">回首頁</button>
+</section>
+</main>
+<script>
+// [顯示(漢字[假名]), 朗讀, 類別, ます形, て形]
+const V=[
+["会議[かいぎ]をする","かいぎをする",3,"会議をします","会議をして"],
+["待[ま]つ","まつ",1,"待ちます","待って"],
+["読[よ]む","よむ",1,"読みます","読んで"],
+["見[み]る","みる",2,"見ます","見て"],
+["来[く]る","くる",3,"来（き）ます","来（き）て"],
+["洗[あら]う","あらう",1,"洗います","洗って"],
+["作[つく]る","つくる",1,"作ります","作って"],
+["要[い]る","いる",1,"要ります","要って"],
+["起[お]きる","おきる",2,"起きます","起きて"],
+["乗[の]る","のる",1,"乗ります","乗って"],
+["飲[の]む","のむ",1,"飲みます","飲んで"],
+["食[た]べる","たべる",2,"食べます","食べて"],
+["磨[みが]く","みがく",1,"磨きます","磨いて"],
+["降[お]りる","おりる",2,"降ります","降りて"],
+["始[はじ]まる","はじまる",1,"始まります","始まって"],
+["出[で]る","でる",2,"出ます","出て"],
+["終[お]わる","おわる",1,"終わります","終わって"],
+["寝[ね]る","ねる",2,"寝ます","寝て"],
+["会[あ]う","あう",1,"会います","会って"],
+["書[か]く","かく",1,"書きます","書いて"],
+["入[はい]る","はいる",1,"入ります","入って"],
+["帰[かえ]る","かえる",1,"帰ります","帰って"],
+["仕事[しごと]をする","しごとをする",3,"仕事をします","仕事をして"],
+["行[い]く","いく",1,"行きます","行って"],
+["泳[およ]ぐ","およぐ",1,"泳ぎます","泳いで"],
+["運動[うんどう]をする","うんどうをする",3,"運動をします","運動をして"],
+["聞[き]く","きく",1,"聞きます","聞いて"],
+["聞[き]こえる","きこえる",2,"聞こえます","聞こえて"],
+["急[いそ]ぐ","いそぐ",1,"急ぎます","急いで"],
+["知[し]る","しる",1,"知ります","知って"],
+["見[み]える","みえる",2,"見えます","見えて"],
+["ダンスをする","ダンスをする",3,"ダンスをします","ダンスをして"],
+["踊[おど]る","おどる",1,"踊ります","踊って"],
+["出[だ]す","だす",1,"出します","出して"],
+["死[し]ぬ","しぬ",1,"死にます","死んで"],
+["見[み]せる","みせる",2,"見せます","見せて"],
+["迎[むか]える","むかえる",2,"迎えます","迎えて"],
+["取[と]る","とる",1,"取ります","取って"]
+];
+const TRICK=["いる","はいる","かえる","しる"];
+const $=id=>document.getElementById(id);
+const ruby=s=>s.replace(/([一-龠々]+)\[(.+?)\]/g,"<ruby>$1<rt>$2</rt></ruby>");
+const btns=[...document.querySelectorAll("#choices button")];
+let list=[],i=0,score=0,wrong=[];
+
+function shuffle(a){a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
+function show(id){["start","game","end"].forEach(s=>$(s).classList.toggle("hide",s!==id));scrollTo(0,0)}
+function speak(t){
+  if(!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.lang="ja-JP";u.rate=.85;
+  speechSynthesis.speak(u);
+}
+function begin(items){list=shuffle(items);i=0;score=0;wrong=[];show("game");ask()}
+function ask(){
+  $("verb").innerHTML=ruby(list[i][0]);
+  $("count").textContent=`第 ${i+1} / ${list.length} 題`;
+  $("score").textContent=`答對 ${score}`;
+  $("prog").style.width=(i/list.length*100)+"%";
+  btns.forEach(b=>{b.disabled=false;b.className=""});
+  $("after").classList.add("hide");
+}
+function explain(v){
+  const [,read,g]=v;
+  if(TRICK.includes(read))return "⚠️ 例外！外形像第2類，其實是第1類。";
+  if(read==="いく")return "第1類。注意て形是特例：行って（不是「行いて」）。";
+  if(g===3)return read==="くる"?"来る是不規則動詞：くる→きます→きて。":"「する」以及「○○をする」屬於第3類。";
+  if(g===2)return "第2類：去掉「る」直接接「ます／て」。";
+  return "第1類：語尾要變音（ます前面是い段音）。";
+}
+btns.forEach(b=>b.onclick=()=>{
+  const v=list[i],pick=+b.dataset.g,ok=pick===v[2];
+  btns.forEach(x=>{x.disabled=true;if(+x.dataset.g===v[2])x.className="ok"});
+  if(ok)score++;else{b.className="ng";wrong.push(v)}
+  $("score").textContent=`答對 ${score}`;
+  $("prog").style.width=((i+1)/list.length*100)+"%";
+  $("fb").innerHTML=`<strong>${ok?"⭕ 答對了！":"❌ 是第"+v[2]+"類喔"}</strong><p>${explain(v)}</p><p lang="ja">ます形：${v[3]}<br>て形：${v[4]}</p>`;
+  $("next").textContent=i+1<list.length?"下一題 ▶":"看結果 ▶";
+  $("after").classList.remove("hide");
+  speak(v[1]);
+  $("next").scrollIntoView({behavior:"smooth",block:"nearest"});
+});
+$("next").onclick=()=>{if(++i<list.length){ask();scrollTo(0,0)}else finish()};
+function finish(){
+  const perfect=score===list.length;
+  show("end");
+  $("title").textContent=perfect?"🎉 滿分！すごい！":"挑戰完成！";
+  $("result").textContent=`答對 ${score} / ${list.length} 題`;
+  $("wrong").innerHTML=wrong.map(v=>`<li>${ruby(v[0])}<span>第${v[2]}類</span></li>`).join("");
+  $("wrongBox").classList.toggle("hide",perfect);
+  $("retry").classList.toggle("hide",perfect);
+  if(perfect){
+    for(let k=0;k<60;k++){
+      const c=document.createElement("div");c.className="confetti";
+      c.textContent=["🌸","✨","🎊","⭐"][k%4];
+      c.style.left=Math.random()*94+"vw";
+      c.style.animationDuration=2+Math.random()*2+"s";
+      c.style.animationDelay=Math.random()+"s";
+      c.onanimationend=()=>c.remove();
+      document.body.appendChild(c);
+    }
+    speak("まんてんです。すごいですね");
+  }
+}
+$("b10").onclick=()=>begin(shuffle(V).slice(0,10));
+$("bAll").textContent=`全部挑戰（${V.length} 題）`;
+$("bAll").onclick=()=>begin(V);
+$("retry").onclick=()=>begin(wrong);
+$("home").onclick=()=>show("start");
+$("say").onclick=()=>speak(list[i][1]);
+$("furi").onclick=()=>{
+  const off=$("verb").classList.toggle("nofuri");
+  $("furi").textContent=off?"顯示假名":"隱藏假名";
+};
+</script>
+</body>
+</html>
